@@ -1,0 +1,255 @@
+"use client";
+
+import { useState } from "react";
+import { motion } from "framer-motion";
+import { Check, Zap, Building2, Globe, MessageSquare, Bot, CreditCard, AlertCircle } from "lucide-react";
+import { useApi, useApiMutation } from "@/lib/hooks/useApi";
+import { cn } from "@/lib/utils";
+
+const PLANS = [
+  {
+    id: "free",
+    name: "Free",
+    price: 0,
+    period: "/month",
+    desc: "Try StayOS with no commitment",
+    color: "border-border",
+    features: [
+      "1 property",
+      "Direct bookings only",
+      "Basic analytics",
+      "Email support",
+    ],
+  },
+  {
+    id: "starter",
+    name: "Starter",
+    price: 49,
+    period: "/month",
+    desc: "Perfect for individual hosts",
+    color: "border-blue-300",
+    highlight: false,
+    features: [
+      "3 properties",
+      "3 OTA channels",
+      "WhatsApp (basic bot)",
+      "AI replies (limited)",
+      "Priority email support",
+    ],
+  },
+  {
+    id: "pro",
+    name: "Pro",
+    price: 149,
+    period: "/month",
+    desc: "For serious property managers",
+    color: "border-primary",
+    highlight: true,
+    badge: "Most popular",
+    features: [
+      "15 properties",
+      "All 6 OTA channels",
+      "Full WhatsApp AI chatbot",
+      "All AI features",
+      "Revenue analytics",
+      "Priority chat support",
+      "Custom booking widget",
+    ],
+  },
+  {
+    id: "enterprise",
+    name: "Enterprise",
+    price: null,
+    period: "Custom",
+    desc: "For hotel chains & agencies",
+    color: "border-purple-300",
+    features: [
+      "Unlimited properties",
+      "Dedicated channel manager",
+      "Custom AI training",
+      "White-label option",
+      "Dedicated account manager",
+      "SLA guarantee",
+    ],
+  },
+];
+
+function PlanCard({ plan, current, onUpgrade }: { plan: typeof PLANS[0]; current?: string; onUpgrade: (id: string) => void }) {
+  const isCurrent = current === plan.id;
+  return (
+    <motion.div
+      whileHover={{ y: -2 }}
+      className={cn(
+        "relative rounded-2xl border p-6 flex flex-col",
+        plan.highlight ? "border-2 border-primary shadow-lg shadow-primary/10" : "border",
+        plan.color,
+      )}
+    >
+      {plan.badge && (
+        <div className="absolute -top-3 left-1/2 -translate-x-1/2 rounded-full bg-primary px-3 py-1 text-xs font-semibold text-white">
+          {plan.badge}
+        </div>
+      )}
+      <div className="mb-4">
+        <h3 className="font-semibold text-lg">{plan.name}</h3>
+        <p className="text-xs text-muted-foreground mt-0.5">{plan.desc}</p>
+        <div className="mt-3 flex items-end gap-1">
+          {plan.price !== null ? (
+            <>
+              <span className="text-3xl font-bold">${plan.price}</span>
+              <span className="text-sm text-muted-foreground mb-1">{plan.period}</span>
+            </>
+          ) : (
+            <span className="text-2xl font-semibold">Contact us</span>
+          )}
+        </div>
+      </div>
+
+      <ul className="space-y-2 flex-1 mb-6">
+        {plan.features.map(f => (
+          <li key={f} className="flex items-start gap-2 text-sm">
+            <Check className="h-4 w-4 text-green-500 mt-0.5 shrink-0" />
+            {f}
+          </li>
+        ))}
+      </ul>
+
+      {isCurrent ? (
+        <div className="w-full rounded-xl border border-green-200 bg-green-50 py-2.5 text-center text-sm font-medium text-green-700">
+          Current plan
+        </div>
+      ) : (
+        <button
+          onClick={() => onUpgrade(plan.id)}
+          className={cn(
+            "w-full rounded-xl py-2.5 text-sm font-medium transition-colors",
+            plan.highlight
+              ? "bg-primary text-primary-foreground hover:bg-primary/90"
+              : "border border-border hover:bg-muted",
+          )}
+        >
+          {plan.price === null ? "Contact sales" : "Upgrade"}
+        </button>
+      )}
+    </motion.div>
+  );
+}
+
+export default function BillingPage() {
+  const { data: sub }            = useApi("/billing/subscription");
+  const { data: plans }          = useApi("/billing/plans");
+  const { mutate: subscribe, loading } = useApiMutation("/billing/subscribe", "POST");
+
+  const [upgrading, setUpgrading] = useState<string | null>(null);
+  const [success,   setSuccess]   = useState(false);
+
+  const subscription = (sub as any)?.data;
+  const currentPlan  = subscription?.plan ?? "free";
+
+  const handleUpgrade = async (planId: string) => {
+    if (planId === "enterprise") {
+      window.open("mailto:sales@stayos.io?subject=Enterprise Plan Inquiry", "_blank");
+      return;
+    }
+    setUpgrading(planId);
+    try {
+      await subscribe({ plan: planId });
+      setSuccess(true);
+    } catch {}
+    finally { setUpgrading(null); }
+  };
+
+  return (
+    <div className="space-y-6">
+      <div>
+        <h1 className="text-2xl font-semibold">Billing & Plans</h1>
+        <p className="text-sm text-muted-foreground mt-0.5">Manage your subscription and usage</p>
+      </div>
+
+      {/* Current plan card */}
+      {subscription && (
+        <div className="rounded-xl border border-border bg-card p-5 flex items-center justify-between">
+          <div className="flex items-center gap-4">
+            <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-primary/10">
+              <Zap className="h-6 w-6 text-primary" />
+            </div>
+            <div>
+              <p className="font-semibold capitalize">{subscription.plan} plan</p>
+              <p className="text-sm text-muted-foreground capitalize">
+                Status: <span className={cn("font-medium", subscription.plan_status === "active" ? "text-green-600" : "text-amber-500")}>
+                  {subscription.plan_status}
+                </span>
+                {subscription.trial_ends_at && ` · Trial ends ${new Date(subscription.trial_ends_at).toLocaleDateString()}`}
+              </p>
+            </div>
+          </div>
+          <div className="flex items-center gap-3">
+            <div className="text-right text-sm">
+              <p className="text-muted-foreground">Properties used</p>
+              <p className="font-medium">{subscription.properties_used ?? 0} / {subscription.properties_limit ?? "∞"}</p>
+            </div>
+            <div className="text-right text-sm">
+              <p className="text-muted-foreground">Channels</p>
+              <p className="font-medium">{subscription.channels_connected ?? 0} / {subscription.channels_limit ?? "∞"}</p>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Trial warning */}
+      {subscription?.plan_status === "trial" && (
+        <div className="flex items-center gap-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3">
+          <AlertCircle className="h-5 w-5 text-amber-600 shrink-0" />
+          <p className="text-sm text-amber-700">
+            Your free trial ends on <strong>{new Date(subscription.trial_ends_at).toLocaleDateString()}</strong>. Upgrade now to keep all features.
+          </p>
+        </div>
+      )}
+
+      {/* Plan grid */}
+      <div className="grid gap-4 lg:grid-cols-4">
+        {PLANS.map(plan => (
+          <PlanCard key={plan.id} plan={plan} current={currentPlan} onUpgrade={handleUpgrade} />
+        ))}
+      </div>
+
+      {/* Feature comparison */}
+      <div className="rounded-xl border border-border bg-card overflow-hidden">
+        <div className="px-5 py-3.5 border-b border-border">
+          <h2 className="text-sm font-medium">What's included — comparison</h2>
+        </div>
+        <div className="overflow-x-auto">
+          <table className="w-full text-sm">
+            <thead>
+              <tr className="border-b border-border bg-muted/30">
+                <th className="py-2.5 pl-5 pr-3 text-left text-xs font-medium text-muted-foreground w-48">Feature</th>
+                {PLANS.map(p => (
+                  <th key={p.id} className="py-2.5 px-3 text-center text-xs font-medium">{p.name}</th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {[
+                { feature: "Properties",      vals: ["1", "3", "15", "Unlimited"] },
+                { feature: "OTA channels",    vals: ["—", "3", "All 6", "All 6"] },
+                { feature: "WhatsApp chatbot",vals: ["—", "Basic", "Full AI", "Full AI"] },
+                { feature: "AI features",     vals: ["—", "Limited", "✓", "✓"] },
+                { feature: "Analytics",       vals: ["Basic", "Standard", "Advanced", "Custom"] },
+                { feature: "Booking widget",  vals: ["✓", "✓", "Custom branding", "White-label"] },
+                { feature: "API access",      vals: ["—", "—", "—", "✓"] },
+                { feature: "Support",         vals: ["Email", "Priority email", "Chat + email", "Dedicated"] },
+              ].map(row => (
+                <tr key={row.feature} className="border-b border-border last:border-0">
+                  <td className="py-2.5 pl-5 pr-3 text-muted-foreground">{row.feature}</td>
+                  {row.vals.map((v, i) => (
+                    <td key={i} className={cn("py-2.5 px-3 text-center", i === 2 && "font-medium text-primary")}>{v}</td>
+                  ))}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  );
+}
